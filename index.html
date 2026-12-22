@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StudyMate AI - Learn. Practise. Improve.">
+  <title>StudyMate AI | Learn. Practise. Improve.</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+
+<header class="topbar">
+  <a href="#home" class="logo">✦ StudyMate <span>AI</span></a>
+  <button id="menuToggle" class="menu-toggle" type="button"
+    aria-label="Toggle navigation" aria-expanded="false">☰</button>
+  <nav id="mainNav" aria-label="Main navigation">
+    <a href="#home">Home</a>
+    <a href="#features">Features</a>
+    <a href="#about">About</a>
+    <a href="#contact">Contact</a>
+    <a href="#onboarding" class="nav-cta">Get Started</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- HOMEPAGE -->
+  <section id="home" class="hero">
+    <div class="hero-content">
+      <span class="badge">✦ Your Personal AI Study Companion</span>
+      <h1>Learn. <span>Practise.</span><br>Improve.</h1>
+      <p>
+        Your learning companion for understanding concepts,
+        approaching assignments responsibly, and preparing
+        confidently for examinations.
+      </p>
+      <div class="hero-buttons">
+        <a href="#onboarding" class="btn primary">Start Learning →</a>
+        <a href="#features" class="btn outline">Explore Features</a>
+      </div>
+      <p class="hero-note">🎓 Built for undergraduate students · English & Hindi</p>
+    </div>
+
+    <div class="hero-art" aria-label="StudyMate learning illustration">
+      <div class="hero-art-icon">🎓</div>
+      <h2>One place.<br>Smarter learning.</h2>
+      <div class="art-chips">
+        <span>📚 Understand</span>
+        <span>🧠 Practice</span>
+        <span>🚀 Grow</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features" class="section">
+    <div class="section-heading">
+      <span class="eyebrow">OUR FEATURES</span>
+      <h2>Everything you need to study better</h2>
+      <p>Choose the learning support that works for you.</p>
+    </div>
+
+    <div class="card-grid">
+      <article class="feature-card">
+        <div class="icon-box">🤖</div>
+        <h3>AI Personal Tutor</h3>
+        <p>Understand difficult concepts through clear, step-by-step explanations.</p>
+        <button type="button" data-open="tutor">Explore Tutor →</button>
+      </article>
+
+      <article class="feature-card">
+        <div class="icon-box">📝</div>
+        <h3>Assignment Assistant</h3>
+        <p>Break down questions, plan your work, and improve original answers.</p>
+        <button type="button" data-open="assignments">Explore Assignments →</button>
+      </article>
+
+      <article class="feature-card">
+        <div class="icon-box">🎯</div>
+        <h3>Exam Preparation</h3>
+        <p>Practise questions, review explanations, and strengthen understanding.</p>
+        <button type="button" data-open="exam">Explore Exam Prep →</button>
+      </article>
+
+      <article class="feature-card">
+        <div class="icon-box">📄</div>
+        <h3>Study Materials</h3>
+        <p>Organize PDF materials and prepare for document-based learning.</p>
+        <button type="button" data-open="materials">Explore Materials →</button>
+      </article>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section tinted">
+    <div class="section-heading">
+      <span class="eyebrow">SIMPLE TO START</span>
+      <h2>How StudyMate works</h2>
+    </div>
+    <div class="steps">
+      <div><strong>01</strong><h3>Set your preferences</h3><p>Choose your degree, semester, subjects, and language.</p></div>
+      <div><strong>02</strong><h3>Pick a study mode</h3><p>Open the tutor, assignments, exam prep, or materials.</p></div>
+      <div><strong>03</strong><h3>Learn and practise</h3><p>Build confidence through guided study.</p></div>
+    </div>
+  </section>
+
+  <!-- ONBOARDING -->
+  <section id="onboarding" class="section">
+    <div class="section-heading">
+      <span class="eyebrow">GET STARTED</span>
+      <h2>Personalize your learning space</h2>
+      <p>Your preferences will be stored in this browser for the frontend demo.</p>
+    </div>
+
+    <form id="onboardingForm" class="form-card">
+      <div class="form-grid">
+        <label>Student name
+          <input id="studentName" type="text" maxlength="60"
+            placeholder="Enter your name" required>
+        </label>
+
+        <label>Degree
+          <select id="degree" required>
+            <option value="">Select degree</option>
+            <option>B.Tech / B.E.</option>
+            <option>BCA</option>
+            <option>BBA</option>
+            <option>B.Sc.</option>
+            <option>BA</option>
+            <option>B.Com</option>
+            <option>Other Undergraduate</option>
+          </select>
+        </label>
+
+        <label>Academic year
+          <select id="academicYear" required>
+            <option value="">Select year</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+        </label>
+
+        <label>Semester
+          <select id="semester" required>
+            <option value="">Select semester</option>
+            <option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option>
+            <option>7</option><option>8</option>
+          </select>
+        </label>
+
+        <label>Subjects
+          <input id="subjects" type="text" maxlength="200"
+            placeholder="e.g. Mathematics, Python, Physics">
+        </label>
+
+        <label>Preferred language
+          <select id="preferredLanguage">
+            <option value="English">English</option>
+            <option value="Hindi">हिन्दी</option>
+          </select>
+        </label>
+
+        <label>Explanation level
+          <select id="explanationLevel">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </label>
+      </div>
+
+      <button class="btn primary" type="submit">Save & Open Dashboard →</button>
+      <p id="onboardingStatus" class="form-status" role="status"></p>
+    </form>
+  </section>
+
+  <!-- STUDENT WORKSPACE -->
+  <section id="workspace" class="workspace-section">
+    <div class="section-heading">
+      <span class="eyebrow">YOUR LEARNING SPACE</span>
+      <h2>Student Workspace</h2>
+      <p>All your study tools in one place.</p>
+    </div>
+
+    <div class="workspace">
+
+      <aside class="sidebar" aria-label="Student workspace navigation">
+        <div class="sidebar-brand">✦ StudyMate AI</div>
+        <button class="side-link active" data-page="dashboard">🏠 Dashboard</button>
+        <button class="side-link" data-page="tutor">🤖 AI Tutor</button>
+        <button class="side-link" data-page="assignments">📝 Assignments</button>
+        <button class="side-link" data-page="exam">🎯 Exam Preparation</button>
+        <button class="side-link" data-page="materials">📚 Study Materials</button>
+        <button class="side-link" data-page="profile">👤 Profile</button>
+        <div class="sidebar-note">✨ Small steps lead to big progress.</div>
+      </aside>
+
+      <div class="workspace-content">
+
+        <!-- DASHBOARD -->
+        <section class="app-page active" id="page-dashboard">
+          <div class="dashboard-banner">
+            <span class="eyebrow">WELCOME BACK</span>
+            <h2 id="welcomeName">Hello, Student! 👋</h2>
+            <p>Ready to learn something new today?</p>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-card"><small>DEGREE</small><strong id="dashDegree">Not selected</strong></div>
+            <div class="info-card"><small>SEMESTER</small><strong id="dashSemester">Not selected</strong></div>
+            <div class="info-card"><small>LANGUAGE</small><strong id="dashLanguage">English</strong></div>
+          </div>
+
+          <h3 class="subheading">Quick Access</h3>
+          <div class="quick-grid">
+            <button data-open="tutor">🤖<strong>AI Tutor</strong><small>Understand concepts</small></button>
+            <button data-open="assignments">📝<strong>Assignments</strong><small>Get guidance</small></button>
+            <button data-open="exam">🎯<strong>Exam Prep</strong><small>Practise questions</small></button>
+            <button data-open="materials">📚<strong>Study Materials</strong><small>Manage PDFs</small></button>
+          </div>
+        </section>
+
+        <!-- AI TUTOR -->
+        <section class="app-page" id="page-tutor">
+          <div class="page-heading">
+            <h2>🤖 AI Personal Tutor</h2>
+            <p>Ask questions and build understanding.</p>
+          </div>
+
+          <div class="control-row">
+            <label>Subject
+              <input id="tutorSubject" type="text" placeholder="e.g. Python">
+            </label>
+            <label>Language
+              <select id="tutorLanguage">
+                <option value="English">English</option>
+                <option value="Hindi">हिन्दी</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="chat-box">
+            <div id="chatMessages" class="chat-messages" role="log"
+              aria-live="polite">
+              <div class="empty-state">
+                <div>✦</div>
+                <h3>Let's learn something new!</h3>
+                <p>Ask a question to begin.</p>
+              </div>
+            </div>
+
+            <form id="tutorForm" class="chat-form">
+              <label class="sr-only" for="tutorQuestion">Your question</label>
+              <textarea id="tutorQuestion" rows="3" maxlength="2000"
+                placeholder="Ask your academic question..." required></textarea>
+              <div class="action-row">
+                <span id="tutorStatus" role="status">Demo mode · AI not connected</span>
+                <button id="tutorSend" class="btn primary" type="submit">Send →</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ASSIGNMENTS -->
+        <section class="app-page" id="page-assignments">
+          <div class="page-heading">
+            <h2>📝 Assignment Assistant</h2>
+            <p>Understand your task and plan an original answer.</p>
+          </div>
+
+          <form id="assignmentForm" class="module-form">
+            <div class="control-row">
+              <label>Subject
+                <input id="assignmentSubject" placeholder="e.g. Economics" required>
+              </label>
+              <label>Assignment type
+                <select id="assignmentType">
+                  <option>Essay</option>
+                  <option>Short Answer</option>
+                  <option>Problem Solving</option>
+                  <option>Report</option>
+                </select>
+              </label>
+              <label>Difficulty
+                <select id="assignmentLevel">
+                  <option>Beginner</option>
+                  <option>Intermediate</option>
+                  <option>Advanced</option>
+                </select>
+              </label>
+            </div>
+
+            <label>Assignment question
+              <textarea id="assignmentQuestion" rows="5" maxlength="3000"
+                placeholder="Paste or type your assignment question..." required></textarea>
+            </label>
+
+            <button class="btn primary" type="submit">Generate Guidance →</button>
+          </form>
+
+          <div class="result-panel">
+            <h3>Guidance</h3>
+            <p id="assignmentStatus" class="form-status" role="status">Demo mode · AI not connected</p>
+            <div id="assignmentResult" class="result-text">
+              Your guidance will appear here.
+            </div>
+            <button id="copyAssignment" class="btn outline small" type="button">
+              Copy Guidance
+            </button>
+          </div>
+        </section>
+
+        <!-- EXAM PREPARATION -->
+        <section class="app-page" id="page-exam">
+          <div class="page-heading">
+            <h2>🎯 Exam Preparation</h2>
+            <p>Practise with sample MCQs and review your answers.</p>
+          </div>
+
+          <form id="quizSetup" class="module-form">
+            <div class="control-row">
+              <label>Subject
+                <select id="quizSubject">
+                  <option value="Python">Python Programming</option>
+                  <option value="General">General Study Skills</option>
+                </select>
+              </label>
+              <label>Topic
+                <input id="quizTopic" placeholder="Optional topic">
+              </label>
+              <label>Difficulty
+                <select id="quizDifficulty">
+                  <option>Beginner</option>
+                  <option>Intermediate</option>
+                  <option>Advanced</option>
+                </select>
+              </label>
+              <label>Number of questions
+                <select id="quizCount">
+                  <option value="3">3</option>
+                  <option value="5">5</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn primary" type="submit">Start Practice Quiz →</button>
+          </form>
+
+          <p class="demo-note">The initial quiz uses fixed sample questions. Topic and difficulty customization will require the AI backend.</p>
+
+          <div id="quizArea" class="quiz-area" hidden></div>
+          <div id="quizResult" class="result-panel" hidden aria-live="polite"></div>
+        </section>
+
+        <!-- STUDY MATERIALS -->
+        <section class="app-page" id="page-materials">
+          <div class="page-heading">
+            <h2>📚 Study Materials</h2>
+            <p>Choose a PDF and review its basic file information.</p>
+          </div>
+
+          <div class="upload-card">
+            <div class="upload-icon">📄</div>
+            <h3>Choose a PDF document</h3>
+            <p>Maximum file size: 10 MB</p>
+            <label class="btn primary file-button" for="pdfInput">Choose PDF</label>
+            <input id="pdfInput" type="file" accept=".pdf,application/pdf" hidden>
+            <p id="uploadStatus" role="status">No file selected</p>
+          </div>
+
+          <div id="fileDetails" class="result-panel" hidden>
+            <h3>Selected Document</h3>
+            <p><strong>Name:</strong> <span id="fileName"></span></p>
+            <p><strong>Size:</strong> <span id="fileSize"></span></p>
+            <div class="action-row">
+              <button id="previewPdf" class="btn outline small" type="button">Preview PDF</button>
+              <button id="deletePdf" class="btn danger small" type="button">Remove</button>
+            </div>
+          </div>
+
+          <div class="coming-soon">
+            <h3>🔜 Coming with AI Integration</h3>
+            <p>PDF summarization, document chat, document-based quizzes, and flashcards.</p>
+          </div>
+        </section>
+
+        <!-- PROFILE -->
+        <section class="app-page" id="page-profile">
+          <div class="page-heading">
+            <h2>👤 Profile & Settings</h2>
+            <p>Manage your locally saved study preferences.</p>
+          </div>
+
+          <div class="result-panel">
+            <h3>Academic Profile</h3>
+            <div id="profileDetails"></div>
+            <a href="#onboarding" class="btn outline small">Edit Preferences</a>
+          </div>
+
+          <div class="result-panel">
+            <h3>Privacy Controls</h3>
+            <p>This frontend demo stores your onboarding preferences in your browser. It does not create an online account.</p>
+            <button id="clearProfile" class="btn danger small" type="button">
+              Delete Saved Preferences
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about" class="section about-section">
+    <div>
+      <span class="eyebrow">ABOUT STUDYMATE</span>
+      <h2>Learning should feel possible.</h2>
+    </div>
+    <p>
+      StudyMate AI is designed for undergraduate learners across
+      engineering, science, commerce, business, arts, and other disciplines.
+      Our goal is to help students understand ideas, practise independently,
+      and approach academic work responsibly.
+    </p>
+  </section>
+
+  <!-- CONTACT -->
+  <section id="contact" class="section contact-section">
+    <div class="section-heading">
+      <span class="eyebrow">GET IN TOUCH</span>
+      <h2>Have an idea for StudyMate?</h2>
+      <p>We're building a better learning experience, one feature at a time.</p>
+      <p class="demo-note">A contact form will be connected after we set up a secure submission service.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div><strong>✦ StudyMate AI</strong><p>Your Personal AI Study Companion.</p></div>
+  <div><p>Learn. Practise. Improve.</p><small>© <span id="year"></span> StudyMate AI</small></div>
+</footer>
+
+</body>
+</html>
