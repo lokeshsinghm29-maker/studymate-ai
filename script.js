@@ -5,7 +5,8 @@
 // Later, replace this with your PUBLIC secure API endpoint.
 // Do not use a private n8n webhook or secret API key here.
 
-const API_URL = "";
+const API_URL =
+  "https://studymate-ai-api.lokeshlsm54.workers.dev/";
 
 const $ = (id) => document.getElementById(id);
 
