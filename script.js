@@ -1,17 +1,13 @@
 // ============================================
-// STUDYMATE AI - COMPLETE FRONTEND JAVASCRIPT
-// Version 2.0
+// STUDYMATE AI - FRONTEND JAVASCRIPT
+// Version 3.0
 // ============================================
 
-// PUBLIC Cloudflare Worker endpoint.
-// Never place Gemini API keys or n8n secrets here.
+// Public Cloudflare Worker endpoint.
+// Never put Gemini API keys or n8n secrets here.
 
 const API_URL =
   "https://studymate-ai-api.lokeshlsm54.workers.dev/";
-
-// ============================================
-// GLOBAL SETTINGS
-// ============================================
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,10 +16,7 @@ const STORAGE_KEY = "studymate_profile_v1";
 let profile = {};
 let tutorBusy = false;
 let assignmentBusy = false;
-
-let selectedPdf = null;
 let selectedPdfUrl = null;
-
 let activeQuiz = [];
 
 // ============================================
@@ -126,11 +119,12 @@ $("onboardingForm").addEventListener("submit", event => {
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+
     $("onboardingStatus").textContent =
       "Preferences saved successfully!";
   } catch {
     $("onboardingStatus").textContent =
-      "Preferences could not be saved in this browser.";
+      "Preferences could not be saved.";
   }
 
   $("tutorLanguage").value = profile.language;
@@ -201,11 +195,184 @@ $("clearProfile").addEventListener("click", () => {
   loadProfile();
   updateDashboard();
 
-  alert("Saved academic preferences have been deleted.");
+  alert("Saved preferences have been deleted.");
 });
 
 // ============================================
-// SAFE CHAT MESSAGE DISPLAY
+// SAFE MARKDOWN FORMATTING
+// ============================================
+
+// Escape untrusted HTML before applying
+// a limited set of Markdown formatting rules.
+
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function formatInline(text) {
+  let safe = escapeHTML(text);
+
+  // Inline code
+  safe = safe.replace(
+    /`([^`]+)`/g,
+    "<code>$1</code>"
+  );
+
+  // Bold text
+  safe = safe.replace(
+    /\*\*(.+?)\*\*/g,
+    "<strong>$1</strong>"
+  );
+
+  // Italic text
+  safe = safe.replace(
+    /\*([^*\n]+)\*/g,
+    "<em>$1</em>"
+  );
+
+  return safe;
+}
+
+function formatAIAnswer(text) {
+  const lines = String(text)
+    .replace(/\r\n/g, "\n")
+    .split("\n");
+
+  let html = "";
+  let paragraph = [];
+  let listType = null;
+  let inCode = false;
+  let codeLines = [];
+
+  function flushParagraph() {
+    if (!paragraph.length) return;
+
+    html += "<p>" +
+      paragraph.map(formatInline).join("<br>") +
+      "</p>";
+
+    paragraph = [];
+  }
+
+  function closeList() {
+    if (!listType) return;
+
+    html += "</" + listType + ">";
+    listType = null;
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    // Fenced code blocks
+    if (trimmed.startsWith("```")) {
+      flushParagraph();
+      closeList();
+
+      if (inCode) {
+        html += "<pre><code>" +
+          escapeHTML(codeLines.join("\n")) +
+          "</code></pre>";
+
+        codeLines = [];
+        inCode = false;
+      } else {
+        inCode = true;
+      }
+
+      continue;
+    }
+
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    // Blank lines
+    if (!trimmed) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    // Markdown headings
+    const heading = trimmed.match(
+      /^(#{1,3})\s+(.+)$/
+    );
+
+    if (heading) {
+      flushParagraph();
+      closeList();
+
+      const level = heading[1].length;
+
+      html += `<h${level}>` +
+        formatInline(heading[2]) +
+        `</h${level}>`;
+
+      continue;
+    }
+
+    // Horizontal separators
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      flushParagraph();
+      closeList();
+      html += "<hr>";
+      continue;
+    }
+
+    // Lists
+    const unordered = trimmed.match(
+      /^[-*]\s+(.+)$/
+    );
+
+    const ordered = trimmed.match(
+      /^\d+[.)]\s+(.+)$/
+    );
+
+    if (unordered || ordered) {
+      flushParagraph();
+
+      const type = unordered ? "ul" : "ol";
+
+      if (listType !== type) {
+        closeList();
+
+        html += "<" + type + ">";
+        listType = type;
+      }
+
+      html += "<li>" +
+        formatInline((unordered || ordered)[1]) +
+        "</li>";
+
+      continue;
+    }
+
+    closeList();
+    paragraph.push(trimmed);
+  }
+
+  flushParagraph();
+  closeList();
+
+  if (inCode) {
+    html += "<pre><code>" +
+      escapeHTML(codeLines.join("\n")) +
+      "</code></pre>";
+  }
+
+  return html;
+}
+
+// ============================================
+// CHAT MESSAGE DISPLAY
 // ============================================
 
 function addChatMessage(sender, text) {
@@ -219,16 +386,22 @@ function addChatMessage(sender, text) {
 
   message.className = "chat-message " + sender;
 
-  // Prevent AI-generated HTML from being executed.
-  message.textContent = text;
+  if (sender === "ai") {
+    message.classList.add("ai-answer");
+
+    // Only formatter-generated markup is inserted.
+    // Raw AI HTML is escaped first.
+    message.innerHTML = formatAIAnswer(text);
+  } else {
+    message.textContent = text;
+  }
 
   box.appendChild(message);
-
   box.scrollTop = box.scrollHeight;
 }
 
 // ============================================
-// SHARED AI API FUNCTION
+// SHARED AI API CONNECTION
 // ============================================
 
 async function requestAI(payload) {
@@ -256,7 +429,9 @@ async function requestAI(payload) {
     try {
       data = await response.json();
     } catch {
-      throw new Error("Invalid response from AI server.");
+      throw new Error(
+        "Invalid response from AI server."
+      );
     }
 
     if (!response.ok) {
@@ -275,7 +450,9 @@ async function requestAI(payload) {
       typeof data.answer !== "string" ||
       !data.answer.trim()
     ) {
-      throw new Error("AI returned an empty response.");
+      throw new Error(
+        "AI returned an empty response."
+      );
     }
 
     return data.answer;
@@ -283,7 +460,7 @@ async function requestAI(payload) {
   } catch (error) {
     if (error.name === "AbortError") {
       throw new Error(
-        "The AI request timed out. Please try again."
+        "The AI request timed out."
       );
     }
 
@@ -308,25 +485,18 @@ $("tutorForm").addEventListener("submit", async event => {
   if (!question) return;
 
   addChatMessage("user", question);
-
   $("tutorQuestion").value = "";
 
   tutorBusy = true;
-
   $("tutorSend").disabled = true;
-
-  $("tutorStatus").textContent = "StudyMate AI is thinking...";
+  $("tutorStatus").textContent = "Thinking...";
 
   try {
     const answer = await requestAI({
       mode: "tutor",
-
       question,
-
       subject: $("tutorSubject").value.trim(),
-
       language: $("tutorLanguage").value,
-
       level: profile.level || "Beginner"
     });
 
@@ -355,98 +525,108 @@ $("tutorForm").addEventListener("submit", async event => {
 // ASSIGNMENT ASSISTANT
 // ============================================
 
-$("assignmentForm").addEventListener("submit", async event => {
-  event.preventDefault();
+$("assignmentForm").addEventListener(
+  "submit",
+  async event => {
+    event.preventDefault();
 
-  if (assignmentBusy) return;
+    if (assignmentBusy) return;
 
-  const question = $("assignmentQuestion").value.trim();
+    const question =
+      $("assignmentQuestion").value.trim();
 
-  const subject = $("assignmentSubject").value.trim();
+    const subject =
+      $("assignmentSubject").value.trim();
 
-  const assignmentType = $("assignmentType").value;
+    const assignmentType =
+      $("assignmentType").value;
 
-  const level = $("assignmentLevel").value;
+    const level =
+      $("assignmentLevel").value;
 
-  if (!question || !subject) {
-    $("assignmentStatus").textContent =
-      "Please enter a subject and assignment question.";
-    return;
-  }
+    if (!question || !subject) {
+      $("assignmentStatus").textContent =
+        "Please enter a subject and question.";
+      return;
+    }
 
-  const result = $("assignmentResult");
+    const result = $("assignmentResult");
+    const status = $("assignmentStatus");
 
-  const status = $("assignmentStatus");
+    const button = $("assignmentForm")
+      .querySelector("button[type=submit]");
 
-  const button = $("assignmentForm")
-    .querySelector("button[type=submit]");
+    assignmentBusy = true;
+    button.disabled = true;
 
-  assignmentBusy = true;
-
-  button.disabled = true;
-
-  result.textContent = "";
-
-  status.textContent = "Generating assignment guidance...";
-
-  try {
-    const answer = await requestAI({
-      mode: "assignment",
-
-      question,
-
-      subject,
-
-      assignmentType,
-
-      level,
-
-      language: profile.language || "English"
-    });
-
-    result.textContent = answer;
+    result.textContent = "";
+    result.classList.remove("ai-answer");
 
     status.textContent =
-      "Assignment guidance generated successfully!";
+      "Generating assignment guidance...";
 
-  } catch (error) {
-    console.error("Assignment error:", error);
+    try {
+      const answer = await requestAI({
+        mode: "assignment",
+        question,
+        subject,
+        assignmentType,
+        level,
+        language: profile.language || "English"
+      });
 
-    result.textContent =
-      "Unable to generate guidance. " + error.message;
+      result.classList.add("ai-answer");
 
-    status.textContent = "Request failed";
+      result.innerHTML = formatAIAnswer(answer);
 
-  } finally {
-    assignmentBusy = false;
-    button.disabled = false;
+      status.textContent =
+        "Assignment guidance generated successfully!";
+
+    } catch (error) {
+      console.error("Assignment error:", error);
+
+      result.classList.remove("ai-answer");
+
+      result.textContent =
+        "Unable to generate guidance. " +
+        error.message;
+
+      status.textContent = "Request failed";
+
+    } finally {
+      assignmentBusy = false;
+      button.disabled = false;
+    }
   }
-});
+);
 
 // ============================================
 // COPY ASSIGNMENT GUIDANCE
 // ============================================
 
-$("copyAssignment").addEventListener("click", async () => {
-  const text = $("assignmentResult").textContent;
+$("copyAssignment").addEventListener(
+  "click",
+  async () => {
+    const text = $("assignmentResult").innerText;
 
-  if (!text.trim()) {
-    $("assignmentStatus").textContent =
-      "No guidance available to copy.";
-    return;
+    if (!text.trim()) {
+      $("assignmentStatus").textContent =
+        "No guidance available to copy.";
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+
+      $("assignmentStatus").textContent =
+        "Guidance copied successfully!";
+
+    } catch {
+      $("assignmentStatus").textContent =
+        "Copy unavailable. Copy manually.";
+    }
   }
-
-  try {
-    await navigator.clipboard.writeText(text);
-
-    $("assignmentStatus").textContent =
-      "Guidance copied successfully!";
-
-  } catch {
-    $("assignmentStatus").textContent =
-      "Copy unavailable. Select and copy the text manually.";
-  }
-});
+);
 
 // ============================================
 // SAMPLE EXAM QUESTION BANK
@@ -497,12 +677,12 @@ const questionBank = {
       ],
       answer: 1,
       explanation:
-        "Active recall involves retrieving information from memory."
+        "Active recall involves retrieving information."
     },
     {
       question: "What is spaced repetition?",
       options: [
-        "One long study session",
+        "One long session",
         "Reviewing at increasing intervals",
         "Never reviewing",
         "Only reading summaries"
@@ -521,7 +701,7 @@ const questionBank = {
       ],
       answer: 1,
       explanation:
-        "Understanding the question helps you plan your answer."
+        "Understanding the question helps planning."
     },
     {
       question: "How can you test your understanding?",
@@ -533,7 +713,7 @@ const questionBank = {
       ],
       answer: 0,
       explanation:
-        "Explaining concepts reveals gaps in understanding."
+        "Explaining concepts reveals knowledge gaps."
     },
     {
       question: "What should you do after a wrong answer?",
@@ -545,28 +725,27 @@ const questionBank = {
       ],
       answer: 1,
       explanation:
-        "Reviewing mistakes helps improve understanding."
+        "Reviewing mistakes improves understanding."
     }
   ]
 };
 
 // ============================================
-// START PRACTICE QUIZ
+// START QUIZ
 // ============================================
 
 $("quizSetup").addEventListener("submit", event => {
   event.preventDefault();
 
   const subject = $("quizSubject").value;
-
   const count = Number($("quizCount").value);
 
-  activeQuiz = questionBank[subject].slice(0, count);
+  activeQuiz = (questionBank[subject] || [])
+    .slice(0, count);
 
   const area = $("quizArea");
 
   area.replaceChildren();
-
   area.hidden = false;
 
   $("quizResult").hidden = true;
@@ -629,7 +808,6 @@ function submitQuiz(event) {
   event.preventDefault();
 
   const form = event.currentTarget;
-
   const data = new FormData(form);
 
   let score = 0;
@@ -708,8 +886,6 @@ $("pdfInput").addEventListener("change", event => {
     URL.revokeObjectURL(selectedPdfUrl);
   }
 
-  selectedPdf = file;
-
   selectedPdfUrl = URL.createObjectURL(file);
 
   $("fileName").textContent = file.name;
@@ -738,11 +914,9 @@ $("deletePdf").addEventListener("click", () => {
     URL.revokeObjectURL(selectedPdfUrl);
   }
 
-  selectedPdf = null;
   selectedPdfUrl = null;
 
   $("pdfInput").value = "";
-
   $("fileDetails").hidden = true;
 
   $("uploadStatus").textContent = "No file selected.";
