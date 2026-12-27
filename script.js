@@ -1,10 +1,11 @@
-// ============================================
-// STUDYMATE AI - FRONTEND JAVASCRIPT
-// Version 3.0
-// ============================================
+// =====================================================
+// STUDYMATE AI - COMPLETE FRONTEND JAVASCRIPT
+// Version 4.0
+// AI Tutor + Assignment Assistant + AI Exam Preparation
+// =====================================================
 
 // Public Cloudflare Worker endpoint.
-// Never put Gemini API keys or n8n secrets here.
+// Never put Gemini API keys or private secrets here.
 
 const API_URL =
   "https://studymate-ai-gemini.lokeshlsm54.workers.dev/";
@@ -16,12 +17,15 @@ const STORAGE_KEY = "studymate_profile_v1";
 let profile = {};
 let tutorBusy = false;
 let assignmentBusy = false;
-let selectedPdfUrl = null;
-let activeQuiz = [];
+let quizBusy = false;
 
-// ============================================
+let activeQuiz = [];
+let selectedPdfUrl = null;
+
+
+// =====================================================
 // INITIALIZATION
-// ============================================
+// =====================================================
 
 $("year").textContent = new Date().getFullYear();
 
@@ -34,27 +38,37 @@ try {
 loadProfile();
 updateDashboard();
 
-// ============================================
+
+// =====================================================
 // MOBILE NAVIGATION
-// ============================================
+// =====================================================
 
 $("menuToggle").addEventListener("click", () => {
   const nav = $("mainNav");
+
   const open = nav.classList.toggle("open");
 
-  $("menuToggle").setAttribute("aria-expanded", String(open));
+  $("menuToggle").setAttribute(
+    "aria-expanded",
+    String(open)
+  );
 });
 
 document.querySelectorAll("#mainNav a").forEach(link => {
   link.addEventListener("click", () => {
     $("mainNav").classList.remove("open");
-    $("menuToggle").setAttribute("aria-expanded", "false");
+
+    $("menuToggle").setAttribute(
+      "aria-expanded",
+      "false"
+    );
   });
 });
 
-// ============================================
+
+// =====================================================
 // WORKSPACE NAVIGATION
-// ============================================
+// =====================================================
 
 function openPage(page) {
   const target = $("page-" + page);
@@ -74,7 +88,9 @@ function openPage(page) {
     );
   });
 
-  $("workspace").scrollIntoView({ behavior: "smooth" });
+  $("workspace").scrollIntoView({
+    behavior: "smooth"
+  });
 }
 
 document.querySelectorAll("[data-page]").forEach(button => {
@@ -89,9 +105,10 @@ document.querySelectorAll("[data-open]").forEach(button => {
   });
 });
 
-// ============================================
+
+// =====================================================
 // STUDENT ONBOARDING
-// ============================================
+// =====================================================
 
 $("onboardingForm").addEventListener("submit", event => {
   event.preventDefault();
@@ -118,10 +135,14 @@ $("onboardingForm").addEventListener("submit", event => {
   }
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(profile)
+    );
 
     $("onboardingStatus").textContent =
       "Preferences saved successfully!";
+
   } catch {
     $("onboardingStatus").textContent =
       "Preferences could not be saved.";
@@ -139,9 +160,12 @@ function loadProfile() {
   $("academicYear").value = profile.year || "";
   $("semester").value = profile.semester || "";
   $("subjects").value = profile.subjects || "";
-  $("preferredLanguage").value = profile.language || "English";
-  $("explanationLevel").value = profile.level || "Beginner";
-  $("tutorLanguage").value = profile.language || "English";
+  $("preferredLanguage").value =
+    profile.language || "English";
+  $("explanationLevel").value =
+    profile.level || "Beginner";
+  $("tutorLanguage").value =
+    profile.language || "English";
 }
 
 function updateDashboard() {
@@ -198,12 +222,10 @@ $("clearProfile").addEventListener("click", () => {
   alert("Saved preferences have been deleted.");
 });
 
-// ============================================
-// SAFE MARKDOWN FORMATTING
-// ============================================
 
-// Escape untrusted HTML before applying
-// a limited set of Markdown formatting rules.
+// =====================================================
+// SAFE AI ANSWER FORMATTING
+// =====================================================
 
 function escapeHTML(text) {
   return String(text).replace(/[&<>"']/g, character => ({
@@ -218,19 +240,16 @@ function escapeHTML(text) {
 function formatInline(text) {
   let safe = escapeHTML(text);
 
-  // Inline code
   safe = safe.replace(
     /`([^`]+)`/g,
     "<code>$1</code>"
   );
 
-  // Bold text
   safe = safe.replace(
     /\*\*(.+?)\*\*/g,
     "<strong>$1</strong>"
   );
 
-  // Italic text
   safe = safe.replace(
     /\*([^*\n]+)\*/g,
     "<em>$1</em>"
@@ -270,7 +289,6 @@ function formatAIAnswer(text) {
   for (const line of lines) {
     const trimmed = line.trim();
 
-    // Fenced code blocks
     if (trimmed.startsWith("```")) {
       flushParagraph();
       closeList();
@@ -294,14 +312,12 @@ function formatAIAnswer(text) {
       continue;
     }
 
-    // Blank lines
     if (!trimmed) {
       flushParagraph();
       closeList();
       continue;
     }
 
-    // Markdown headings
     const heading = trimmed.match(
       /^(#{1,3})\s+(.+)$/
     );
@@ -319,7 +335,6 @@ function formatAIAnswer(text) {
       continue;
     }
 
-    // Horizontal separators
     if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
       flushParagraph();
       closeList();
@@ -327,7 +342,6 @@ function formatAIAnswer(text) {
       continue;
     }
 
-    // Lists
     const unordered = trimmed.match(
       /^[-*]\s+(.+)$/
     );
@@ -343,7 +357,6 @@ function formatAIAnswer(text) {
 
       if (listType !== type) {
         closeList();
-
         html += "<" + type + ">";
         listType = type;
       }
@@ -371,9 +384,10 @@ function formatAIAnswer(text) {
   return html;
 }
 
-// ============================================
+
+// =====================================================
 // CHAT MESSAGE DISPLAY
-// ============================================
+// =====================================================
 
 function addChatMessage(sender, text) {
   const box = $("chatMessages");
@@ -389,8 +403,6 @@ function addChatMessage(sender, text) {
   if (sender === "ai") {
     message.classList.add("ai-answer");
 
-    // Only formatter-generated markup is inserted.
-    // Raw AI HTML is escaped first.
     message.innerHTML = formatAIAnswer(text);
   } else {
     message.textContent = text;
@@ -400,9 +412,10 @@ function addChatMessage(sender, text) {
   box.scrollTop = box.scrollHeight;
 }
 
-// ============================================
-// SHARED AI API CONNECTION
-// ============================================
+
+// =====================================================
+// SHARED API REQUEST FUNCTION
+// =====================================================
 
 async function requestAI(payload) {
   const controller = new AbortController();
@@ -446,16 +459,7 @@ async function requestAI(payload) {
       );
     }
 
-    if (
-      typeof data.answer !== "string" ||
-      !data.answer.trim()
-    ) {
-      throw new Error(
-        "AI returned an empty response."
-      );
-    }
-
-    return data.answer;
+    return data;
 
   } catch (error) {
     if (error.name === "AbortError") {
@@ -471,9 +475,10 @@ async function requestAI(payload) {
   }
 }
 
-// ============================================
+
+// =====================================================
 // AI PERSONAL TUTOR
-// ============================================
+// =====================================================
 
 $("tutorForm").addEventListener("submit", async event => {
   event.preventDefault();
@@ -492,7 +497,7 @@ $("tutorForm").addEventListener("submit", async event => {
   $("tutorStatus").textContent = "Thinking...";
 
   try {
-    const answer = await requestAI({
+    const data = await requestAI({
       mode: "tutor",
       question,
       subject: $("tutorSubject").value.trim(),
@@ -500,7 +505,14 @@ $("tutorForm").addEventListener("submit", async event => {
       level: profile.level || "Beginner"
     });
 
-    addChatMessage("ai", answer);
+    if (
+      typeof data.answer !== "string" ||
+      !data.answer.trim()
+    ) {
+      throw new Error("AI returned an empty response.");
+    }
+
+    addChatMessage("ai", data.answer);
 
     $("tutorStatus").textContent =
       "Response received successfully";
@@ -521,9 +533,10 @@ $("tutorForm").addEventListener("submit", async event => {
   }
 });
 
-// ============================================
+
+// =====================================================
 // ASSIGNMENT ASSISTANT
-// ============================================
+// =====================================================
 
 $("assignmentForm").addEventListener(
   "submit",
@@ -554,7 +567,7 @@ $("assignmentForm").addEventListener(
     const status = $("assignmentStatus");
 
     const button = $("assignmentForm")
-      .querySelector("button[type=submit]");
+      .querySelector('button[type="submit"]');
 
     assignmentBusy = true;
     button.disabled = true;
@@ -566,7 +579,7 @@ $("assignmentForm").addEventListener(
       "Generating assignment guidance...";
 
     try {
-      const answer = await requestAI({
+      const data = await requestAI({
         mode: "assignment",
         question,
         subject,
@@ -575,9 +588,17 @@ $("assignmentForm").addEventListener(
         language: profile.language || "English"
       });
 
-      result.classList.add("ai-answer");
+      if (
+        typeof data.answer !== "string" ||
+        !data.answer.trim()
+      ) {
+        throw new Error(
+          "AI returned an empty response."
+        );
+      }
 
-      result.innerHTML = formatAIAnswer(answer);
+      result.classList.add("ai-answer");
+      result.innerHTML = formatAIAnswer(data.answer);
 
       status.textContent =
         "Assignment guidance generated successfully!";
@@ -600,9 +621,10 @@ $("assignmentForm").addEventListener(
   }
 );
 
-// ============================================
+
+// =====================================================
 // COPY ASSIGNMENT GUIDANCE
-// ============================================
+// =====================================================
 
 $("copyAssignment").addEventListener(
   "click",
@@ -628,151 +650,134 @@ $("copyAssignment").addEventListener(
   }
 );
 
-// ============================================
-// SAMPLE EXAM QUESTION BANK
-// ============================================
 
-const questionBank = {
-  Python: [
-    {
-      question: "Which keyword defines a function in Python?",
-      options: ["function", "def", "func", "define"],
-      answer: 1,
-      explanation: "Python uses the def keyword."
-    },
-    {
-      question: "Which data type stores True or False?",
-      options: ["str", "int", "bool", "list"],
-      answer: 2,
-      explanation: "Boolean values use the bool type."
-    },
-    {
-      question: "Which symbol begins a Python comment?",
-      options: ["//", "#", "/*", "--"],
-      answer: 1,
-      explanation: "Python comments begin with #."
-    },
-    {
-      question: "What does len('AI') return?",
-      options: ["1", "2", "3", "Error"],
-      answer: 1,
-      explanation: "The string contains two characters."
-    },
-    {
-      question: "Which structure stores key-value pairs?",
-      options: ["List", "Tuple", "Dictionary", "Set"],
-      answer: 2,
-      explanation: "Dictionaries store key-value pairs."
-    }
-  ],
+// =====================================================
+// AI EXAM PREPARATION
+// =====================================================
 
-  General: [
-    {
-      question: "What is active recall?",
-      options: [
-        "Rereading notes",
-        "Retrieving information from memory",
-        "Highlighting text",
-        "Copying notes"
-      ],
-      answer: 1,
-      explanation:
-        "Active recall involves retrieving information."
-    },
-    {
-      question: "What is spaced repetition?",
-      options: [
-        "One long session",
-        "Reviewing at increasing intervals",
-        "Never reviewing",
-        "Only reading summaries"
-      ],
-      answer: 1,
-      explanation:
-        "Spaced repetition schedules reviews over time."
-    },
-    {
-      question: "What is the first step in an assignment?",
-      options: [
-        "Ignore instructions",
-        "Understand the question",
-        "Copy an answer",
-        "Skip planning"
-      ],
-      answer: 1,
-      explanation:
-        "Understanding the question helps planning."
-    },
-    {
-      question: "How can you test your understanding?",
-      options: [
-        "Explain in your own words",
-        "Only reread notes",
-        "Avoid questions",
-        "Memorize without context"
-      ],
-      answer: 0,
-      explanation:
-        "Explaining concepts reveals knowledge gaps."
-    },
-    {
-      question: "What should you do after a wrong answer?",
-      options: [
-        "Ignore it",
-        "Review the explanation",
-        "Stop studying",
-        "Delete the question"
-      ],
-      answer: 1,
-      explanation:
-        "Reviewing mistakes improves understanding."
-    }
-  ]
-};
-
-// ============================================
-// START QUIZ
-// ============================================
-
-$("quizSetup").addEventListener("submit", event => {
+$("quizSetup").addEventListener("submit", async event => {
   event.preventDefault();
 
+  if (quizBusy) return;
+
   const subject = $("quizSubject").value;
+  const topic = $("quizTopic").value.trim();
+  const level = $("quizDifficulty").value;
   const count = Number($("quizCount").value);
 
-  activeQuiz = (questionBank[subject] || [])
-    .slice(0, count);
-
   const area = $("quizArea");
+  const result = $("quizResult");
+
+  const button = $("quizSetup")
+    .querySelector('button[type="submit"]');
+
+  if (!subject) {
+    alert("Please select a subject.");
+    return;
+  }
+
+  quizBusy = true;
+  button.disabled = true;
+  button.textContent = "Generating Quiz...";
+
+  area.hidden = false;
+  result.hidden = true;
 
   area.replaceChildren();
-  area.hidden = false;
 
-  $("quizResult").hidden = true;
+  const loading = document.createElement("p");
+  loading.textContent =
+    "🤖 Gemini is generating your practice questions...";
+
+  area.appendChild(loading);
+
+  try {
+    const data = await requestAI({
+      mode: "exam",
+      subject,
+      topic: topic || "General",
+      level,
+      count,
+      language: profile.language || "English"
+    });
+
+    if (
+      !Array.isArray(data.questions) ||
+      data.questions.length !== count
+    ) {
+      throw new Error("Invalid quiz received from AI.");
+    }
+
+    const valid = data.questions.every(item =>
+      typeof item.question === "string" &&
+      item.question.trim().length > 0 &&
+      Array.isArray(item.options) &&
+      item.options.length === 4 &&
+      item.options.every(option =>
+        typeof option === "string" &&
+        option.trim().length > 0
+      ) &&
+      Number.isInteger(item.answer) &&
+      item.answer >= 0 &&
+      item.answer <= 3 &&
+      typeof item.explanation === "string"
+    );
+
+    if (!valid) {
+      throw new Error(
+        "Quiz questions are incorrectly formatted."
+      );
+    }
+
+    activeQuiz = data.questions;
+
+    renderAIQuiz();
+
+  } catch (error) {
+    console.error("Exam preparation error:", error);
+
+    area.replaceChildren();
+
+    const message = document.createElement("p");
+    message.textContent = "❌ " + error.message;
+
+    area.appendChild(message);
+
+  } finally {
+    quizBusy = false;
+    button.disabled = false;
+    button.textContent = "Start Practice Quiz →";
+  }
+});
+
+
+// =====================================================
+// DISPLAY AI-GENERATED QUIZ
+// =====================================================
+
+function renderAIQuiz() {
+  const area = $("quizArea");
+  area.replaceChildren();
 
   const form = document.createElement("form");
 
   activeQuiz.forEach((item, index) => {
     const fieldset = document.createElement("fieldset");
-
     fieldset.className = "quiz-question";
 
     const legend = document.createElement("legend");
-
     legend.textContent =
-      (index + 1) + ". " + item.question;
+      `${index + 1}. ${item.question}`;
 
     fieldset.appendChild(legend);
 
     item.options.forEach((option, optionIndex) => {
       const label = document.createElement("label");
-
       label.className = "quiz-option";
 
       const radio = document.createElement("input");
-
       radio.type = "radio";
-      radio.name = "question" + index;
+      radio.name = `question${index}`;
       radio.value = String(optionIndex);
       radio.required = true;
 
@@ -788,23 +793,23 @@ $("quizSetup").addEventListener("submit", event => {
   });
 
   const submit = document.createElement("button");
-
   submit.type = "submit";
   submit.className = "btn primary";
   submit.textContent = "Submit Answers";
 
   form.appendChild(submit);
 
-  form.addEventListener("submit", submitQuiz);
+  form.addEventListener("submit", submitAIQuiz);
 
   area.appendChild(form);
-});
+}
 
-// ============================================
-// QUIZ SCORING
-// ============================================
 
-function submitQuiz(event) {
+// =====================================================
+// EVALUATE QUIZ
+// =====================================================
+
+function submitAIQuiz(event) {
   event.preventDefault();
 
   const form = event.currentTarget;
@@ -813,34 +818,64 @@ function submitQuiz(event) {
   let score = 0;
 
   const result = $("quizResult");
-
   result.replaceChildren();
+
+  const details = document.createElement("div");
 
   activeQuiz.forEach((item, index) => {
     const selected = Number(
-      data.get("question" + index)
+      data.get(`question${index}`)
     );
 
     const correct = selected === item.answer;
 
     if (correct) score++;
 
-    const paragraph = document.createElement("p");
+    const section = document.createElement("div");
+    section.className = "quiz-question";
 
-    paragraph.textContent =
-      (index + 1) + ". " +
-      (correct ? "✅ Correct. " : "❌ Incorrect. ") +
-      item.explanation;
+    const heading = document.createElement("h3");
+    heading.textContent =
+      `${index + 1}. ${item.question}`;
 
-    result.appendChild(paragraph);
+    const outcome = document.createElement("p");
+    outcome.textContent = correct
+      ? "✅ Correct!"
+      : "❌ Incorrect.";
+
+    const correctAnswer = document.createElement("p");
+    correctAnswer.textContent =
+      "Correct answer: " + item.options[item.answer];
+
+    const explanation = document.createElement("p");
+    explanation.textContent =
+      "Explanation: " + item.explanation;
+
+    section.append(
+      heading,
+      outcome,
+      correctAnswer,
+      explanation
+    );
+
+    details.appendChild(section);
   });
 
   const heading = document.createElement("h3");
-
   heading.textContent =
-    "Your Score: " + score + " / " + activeQuiz.length;
+    `Your Score: ${score} / ${activeQuiz.length}`;
 
-  result.prepend(heading);
+  const percentage = document.createElement("p");
+  percentage.textContent =
+    `Percentage: ${Math.round(
+      score / activeQuiz.length * 100
+    )}%`;
+
+  result.append(
+    heading,
+    percentage,
+    details
+  );
 
   result.hidden = false;
 
@@ -848,12 +883,15 @@ function submitQuiz(event) {
     element.disabled = true;
   });
 
-  result.scrollIntoView({ behavior: "smooth" });
+  result.scrollIntoView({
+    behavior: "smooth"
+  });
 }
 
-// ============================================
+
+// =====================================================
 // PDF VALIDATION AND PREVIEW
-// ============================================
+// =====================================================
 
 $("pdfInput").addEventListener("change", event => {
   const file = event.target.files[0];
@@ -919,5 +957,6 @@ $("deletePdf").addEventListener("click", () => {
   $("pdfInput").value = "";
   $("fileDetails").hidden = true;
 
-  $("uploadStatus").textContent = "No file selected.";
+  $("uploadStatus").textContent =
+    "No file selected.";
 });
