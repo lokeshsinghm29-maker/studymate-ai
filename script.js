@@ -7,7 +7,7 @@
 // Never put Gemini API keys or n8n secrets here.
 
 const API_URL =
-  "https://studymate-ai-api.lokeshlsm54.workers.dev/";
+  "https://studymate-ai-gemini.lokeshlsm54.workers.dev/";
 
 const $ = (id) => document.getElementById(id);
 
