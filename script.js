@@ -960,3 +960,373 @@ $("deletePdf").addEventListener("click", () => {
   $("uploadStatus").textContent =
     "No file selected.";
 });
+
+
+// ============================================
+// STUDYMATE AI - PDF TEXT EXTRACTION
+// ============================================
+
+let extractedPdfText = "";
+let pdfProcessing = false;
+
+// Configure PDF.js
+if (typeof pdfjsLib !== "undefined") {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+// ============================================
+// EXTRACT TEXT FROM PDF
+// ============================================
+
+async function extractPdfText(file) {
+
+  if (typeof pdfjsLib === "undefined") {
+    throw new Error("PDF.js library failed to load.");
+  }
+
+  const buffer = await file.arrayBuffer();
+
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(buffer)
+  }).promise;
+
+  const pages = [];
+
+  // Limit initial processing to 20 pages.
+  const maxPages = Math.min(pdf.numPages, 20);
+
+  for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
+
+    const page = await pdf.getPage(pageNumber);
+
+    const content = await page.getTextContent();
+
+    const text = content.items
+      .map(item => item.str || "")
+      .join(" ");
+
+    pages.push(`Page ${pageNumber}\n${text}`);
+  }
+
+  return pages.join("\n\n");
+}
+
+// ============================================
+// PROCESS SELECTED PDF
+// ============================================
+
+$("pdfInput").addEventListener("change", async event => {
+
+  const file = event.target.files[0];
+
+  if (!file || pdfProcessing) return;
+
+  extractedPdfText = "";
+  pdfProcessing = true;
+
+  $("pdfAIStatus").textContent =
+    "Reading PDF document...";
+
+  try {
+
+    const maxSize = 10 * 1024 * 1024;
+
+    if (file.size > maxSize) {
+      throw new Error("PDF exceeds the 10 MB limit.");
+    }
+
+    const text = await extractPdfText(file);
+
+    if (!text.trim()) {
+      throw new Error(
+        "No readable text found. Scanned PDFs are not supported yet."
+      );
+    }
+
+    extractedPdfText = text;
+
+    $("pdfAIStatus").textContent =
+      `PDF ready! Extracted ${text.length} characters.`;
+
+  } catch (error) {
+
+    console.error("PDF extraction error:", error);
+
+    $("pdfAIStatus").textContent = error.message;
+
+  } finally {
+    pdfProcessing = false;
+  }
+
+});
+
+
+// ============================================
+// STUDYMATE AI - PDF AI INTEGRATION
+// ============================================
+
+const DOCUMENT_API_URL =
+  "https://studymate-ai-document.lokeshlsm54.workers.dev/";
+
+const MAX_DOCUMENT_CHARS = 5500;
+
+let documentAIBusy = false;
+
+
+// ============================================
+// SELECT PDF TEXT EXCERPT
+// ============================================
+function getDocumentExcerpt(action, question = "") {
+  if (
+    typeof extractedPdfText !== "string" ||
+    !extractedPdfText.trim()
+  ) {
+    throw new Error("Please select a readable PDF first.");
+  }
+
+  const text = extractedPdfText.trim();
+
+  if (action !== "ask") {
+    return text.slice(0, MAX_DOCUMENT_CHARS);
+  }
+
+  // Detect question number from student request.
+  const numberMatch = question.match(
+    /\b(?:question|q)\s*\.?\s*(?:no\.?\s*)?(\d{1,3})\b/i
+  );
+
+  if (numberMatch) {
+    const number = Number(numberMatch[1]);
+
+    // Match Q21, Question 21, 21., 21)
+    // even when embedded in extracted text.
+    const pattern = new RegExp(
+      "(?:^|[\\s])" +
+      "(?:Q(?:uestion)?\\s*\\.?\\s*)?" +
+      number +
+      "\\s*[.)]",
+      "gi"
+    );
+
+    const matches = [...text.matchAll(pattern)];
+
+    if (matches.length) {
+      const start = matches[0].index;
+
+      return text.slice(
+        start,
+        start + MAX_DOCUMENT_CHARS
+      );
+    }
+
+    throw new Error(
+      "Question " + number +
+      " was not found in the extracted PDF text."
+    );
+  }
+
+  // General keyword-based retrieval.
+  const terms = question.toLowerCase()
+    .match(/[\p{L}\p{N}]{3,}/gu) || [];
+
+  const chunks = text.match(/[\s\S]{1,2500}/g) || [];
+
+  let bestChunk = chunks[0] || "";
+  let bestScore = -1;
+
+  for (const chunk of chunks) {
+    const lower = chunk.toLowerCase();
+
+    const score = terms.filter(term =>
+      lower.includes(term)
+    ).length;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestChunk = chunk;
+    }
+  }
+
+  return bestChunk.slice(0, MAX_DOCUMENT_CHARS);
+}
+
+
+
+// ============================================
+// SEND PDF TEXT TO GEMINI
+// ============================================
+
+async function requestDocumentAI(action, question = "") {
+
+  const excerpt = getDocumentExcerpt(action, question);
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 30000);
+
+  try {
+
+    const response = await fetch(DOCUMENT_API_URL, {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        action,
+        text: excerpt,
+        question,
+        language: profile.language || "English"
+      }),
+
+      signal: controller.signal
+    });
+
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Invalid response from Document AI.");
+    }
+
+    if (!response.ok) {
+
+      if (response.status === 429) {
+        throw new Error(
+          "Too many requests. Please try again later."
+        );
+      }
+
+      throw new Error(
+        data.error || "Document AI request failed."
+      );
+    }
+
+    if (
+      typeof data.answer !== "string" ||
+      !data.answer.trim()
+    ) {
+      throw new Error("Gemini returned an empty answer.");
+    }
+
+    return data.answer;
+
+  } catch (error) {
+
+    if (error.name === "AbortError") {
+      throw new Error("Document AI request timed out.");
+    }
+
+    throw error;
+
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+
+// ============================================
+// DISPLAY FORMATTED PDF ANSWER
+// ============================================
+
+function displayDocumentAIResult(answer) {
+
+  const result = $("pdfAIResult");
+
+  result.hidden = false;
+  result.classList.add("ai-answer");
+
+  result.innerHTML = formatAIAnswer(answer);
+}
+
+
+// ============================================
+// RUN PDF AI ACTION
+// ============================================
+
+async function runDocumentAI(action) {
+
+  if (documentAIBusy || pdfProcessing) return;
+
+  const question = action === "ask"
+    ? $("pdfQuestion").value.trim()
+    : "";
+
+  if (action === "ask" && !question) {
+    $("pdfAIStatus").textContent =
+      "Please enter a question about your PDF.";
+    return;
+  }
+
+  if (!extractedPdfText.trim()) {
+    $("pdfAIStatus").textContent =
+      "Please select a readable PDF first.";
+    return;
+  }
+
+  documentAIBusy = true;
+
+  const buttons = [
+    $("summarizePdf"),
+    $("importantPoints"),
+    $("askPdf")
+  ];
+
+  buttons.forEach(button => {
+    button.disabled = true;
+  });
+
+  $("pdfAIStatus").textContent =
+    "Gemini is analyzing the selected PDF excerpt...";
+
+  $("pdfAIResult").hidden = true;
+
+  try {
+
+    const answer = await requestDocumentAI(
+      action,
+      question
+    );
+
+    displayDocumentAIResult(answer);
+
+    $("pdfAIStatus").textContent =
+      "Analysis complete. Results are based on a selected PDF excerpt.";
+
+  } catch (error) {
+
+    console.error("Document AI error:", error);
+
+    $("pdfAIStatus").textContent = error.message;
+
+  } finally {
+
+    documentAIBusy = false;
+
+    buttons.forEach(button => {
+      button.disabled = false;
+    });
+  }
+}
+
+
+// ============================================
+// CONNECT PDF BUTTONS
+// ============================================
+
+$("summarizePdf").addEventListener("click", () => {
+  runDocumentAI("summary");
+});
+
+$("importantPoints").addEventListener("click", () => {
+  runDocumentAI("important");
+});
+
+$("askPdf").addEventListener("click", () => {
+  runDocumentAI("ask");
+});

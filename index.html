@@ -6,7 +6,8 @@
   <meta name="description" content="StudyMate AI - Learn. Practise. Improve.">
   <title>StudyMate AI | Learn. Practise. Improve.</title>
   <link rel="stylesheet" href="style.css">
-<script src="script.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="script.js" defer></script>
 </head>
 <body>
 
@@ -382,10 +383,71 @@
             </div>
           </div>
 
-          <div class="coming-soon">
-            <h3>🔜 Coming with AI Integration</h3>
-            <p>PDF summarization, document chat, document-based quizzes, and flashcards.</p>
-          </div>
+          <!-- =====================================
+     PDF AI STUDY ASSISTANT
+     ===================================== -->
+
+<div class="pdf-ai-section">
+
+    <h3>🤖 AI Study Material Assistant</h3>
+
+    <p>
+        Select a PDF document to prepare study notes,
+        summaries, and document-based explanations.
+    </p>
+
+    <div class="pdf-actions">
+
+        <button
+            type="button"
+            id="summarizePdf"
+            class="btn primary">
+            📖 Summarize PDF
+        </button>
+
+        <button
+            type="button"
+            id="importantPoints"
+            class="btn outline">
+            📝 Important Points
+        </button>
+
+    </div>
+
+    <div class="pdf-question-area">
+
+        <label for="pdfQuestion">
+            Ask a Question About Your PDF
+        </label>
+
+        <textarea
+            id="pdfQuestion"
+            rows="3"
+            maxlength="1000"
+            placeholder="Example: Explain chapter 2 in simple language">
+        </textarea>
+
+        <button
+            type="button"
+            id="askPdf"
+            class="btn primary">
+            Ask AI →
+        </button>
+
+    </div>
+
+    <p id="pdfAIStatus" role="status">
+        Select a PDF to get started.
+    </p>
+
+    <div
+        id="pdfAIResult"
+        class="result-panel ai-answer"
+        aria-live="polite"
+        hidden>
+    </div>
+
+</div>
         </section>
 
         <!-- PROFILE -->
