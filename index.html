@@ -8,6 +8,21 @@
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="script.js" defer></script>
+  <!-- KaTeX: Mathematical Formula Rendering -->
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+>
+
+<script
+  defer
+  src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js">
+</script>
+
+<script
+  defer
+  src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js">
+</script>
 </head>
 <body>
 
@@ -412,7 +427,23 @@
             📝 Important Points
         </button>
 
-    </div>
+    <!-- SOLVE ENTIRE QUESTION PAPER -->
+<button
+  type="button"
+  id="solveQuestionPaper"
+  class="btn btn-primary">
+  ✅ Solve Question Paper
+</button>
+
+<!-- DOWNLOAD SOLVED ANSWERS -->
+<button
+  type="button"
+  id="downloadSolvedPdf"
+  class="btn btn-outline"
+  disabled>
+  📥 Download Answers PDF
+</button>
+</div>
 
     <div class="pdf-question-area">
 

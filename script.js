@@ -384,6 +384,29 @@ function formatAIAnswer(text) {
   return html;
 }
 
+// ============================================
+// STUDYMATE AI - MATHEMATICAL FORMULA RENDERING
+// ============================================
+
+function renderMathInAnswer(element) {
+  if (!element) return;
+
+  if (typeof renderMathInElement !== "function") {
+    console.warn("KaTeX auto-render is not available.");
+    return;
+  }
+
+  renderMathInElement(element, {
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "\\[", right: "\\]", display: true },
+      { left: "\\(", right: "\\)", display: false },
+      { left: "$", right: "$", display: false }
+    ],
+    throwOnError: false,
+    strict: "ignore"
+  });
+}
 
 // =====================================================
 // CHAT MESSAGE DISPLAY
@@ -980,7 +1003,6 @@ if (typeof pdfjsLib !== "undefined") {
 // ============================================
 
 async function extractPdfText(file) {
-
   if (typeof pdfjsLib === "undefined") {
     throw new Error("PDF.js library failed to load.");
   }
@@ -993,18 +1015,53 @@ async function extractPdfText(file) {
 
   const pages = [];
 
-  // Limit initial processing to 20 pages.
+  // Keep the existing 20-page processing limit.
   const maxPages = Math.min(pdf.numPages, 20);
 
   for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
-
     const page = await pdf.getPage(pageNumber);
-
     const content = await page.getTextContent();
 
-    const text = content.items
-      .map(item => item.str || "")
-      .join(" ");
+    const lines = [];
+    let currentLine = [];
+    let previousY = null;
+
+    for (const item of content.items) {
+      if (typeof item.str !== "string") continue;
+
+      const value = item.str.trim();
+      if (!value) continue;
+
+      const y = item.transform?.[5];
+
+      // Start a new line when the vertical position changes.
+      if (
+        previousY !== null &&
+        Number.isFinite(y) &&
+        Math.abs(y - previousY) > 3
+      ) {
+        lines.push(currentLine.join(" "));
+        currentLine = [];
+      }
+
+      currentLine.push(value);
+
+      if (Number.isFinite(y)) {
+        previousY = y;
+      }
+
+      if (item.hasEOL) {
+        lines.push(currentLine.join(" "));
+        currentLine = [];
+        previousY = null;
+      }
+    }
+
+    if (currentLine.length) {
+      lines.push(currentLine.join(" "));
+    }
+
+    const text = lines.join("\n");
 
     pages.push(`Page ${pageNumber}\n${text}`);
   }
@@ -1101,13 +1158,13 @@ function getDocumentExcerpt(action, question = "") {
 
     // Match Q21, Question 21, 21., 21)
     // even when embedded in extracted text.
-    const pattern = new RegExp(
-      "(?:^|[\\s])" +
-      "(?:Q(?:uestion)?\\s*\\.?\\s*)?" +
-      number +
-      "\\s*[.)]",
-      "gi"
-    );
+   const pattern = new RegExp(
+  "(?:^|\\n)\\s*" +
+  "(?:Q(?:uestion)?\\s*\\.?\\s*)?" +
+  number +
+  "(?=\\s|[.)])",
+  "gim"
+);
 
     const matches = [...text.matchAll(pattern)];
 
@@ -1330,3 +1387,548 @@ $("importantPoints").addEventListener("click", () => {
 $("askPdf").addEventListener("click", () => {
   runDocumentAI("ask");
 });
+
+
+// ============================================
+// STUDYMATE AI - QUESTION PAPER DETECTION
+// ============================================
+
+function detectQuestionCandidates() {
+  if (
+    typeof extractedPdfText !== "string" ||
+    !extractedPdfText.trim()
+  ) {
+    throw new Error("Please upload a readable PDF first.");
+  }
+
+  const text = extractedPdfText;
+
+  // Look for numbered questions at the beginning
+  // of extracted lines.
+  const pattern =
+    /(?:^|\n)\s*(?:Q(?:uestion)?\s*\.?\s*)?(\d{1,3})(?=\s+[A-Za-z])/gim;
+
+  const candidates = [];
+  const seenQuestions = new Set();
+
+  let match;
+
+  while ((match = pattern.exec(text)) !== null) {
+    const number = Number(match[1]);
+
+// Ignore invalid numbers.
+if (number < 1 || number > 200) {
+  continue;
+}
+
+// Ignore repeated question numbers.
+if (seenQuestions.has(number)) {
+  continue;
+}
+
+// Ignore page-related text.
+const nearbyText = text
+  .slice(match.index, match.index + 100)
+  .trim()
+  .toLowerCase();
+
+if (/^\d+\s+page\s+\d+/.test(nearbyText)) {
+  continue;
+}
+
+// Mark this question number as detected.
+seenQuestions.add(number);
+    const start = match.index;
+
+    const preview = text
+      .slice(start, start + 180)
+      .trim()
+      .replace(/\s+/g, " ");
+
+    candidates.push({
+      number,
+      start,
+      preview
+    });
+  }
+
+  return candidates;
+}
+// ============================================
+// EXTRACT COMPLETE QUESTION SECTIONS
+// ============================================
+
+function extractQuestionSections() {
+  const candidates = detectQuestionCandidates();
+
+  const sections = [];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const current = candidates[i];
+    const next = candidates[i + 1];
+
+    const start = current.start;
+
+    const end = next
+      ? next.start
+      : extractedPdfText.length;
+
+    const text = extractedPdfText
+      .slice(start, end)
+      .trim();
+
+    sections.push({
+      number: current.number,
+      text
+    });
+  }
+
+  return sections;
+}
+
+
+// ============================================
+// PREVIEW QUESTION CANDIDATES
+// ============================================
+
+function previewQuestionCandidates() {
+  try {
+    const candidates = detectQuestionCandidates();
+
+    console.table(
+      candidates.map(item => ({
+        question: item.number,
+        preview: item.preview
+      }))
+    );
+
+    alert(
+      "Detected " +
+      candidates.length +
+      " possible questions. Check the browser Console."
+    );
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+
+// ============================================
+// STUDYMATE AI - QUESTION PAPER SOLVER
+// FIRST TEST: QUESTIONS 1-3 ONLY
+// ============================================
+
+let solvedQuestionAnswers = [];
+let questionPaperSolving = false;
+
+const SOLVER_TEST_LIMIT = 3;
+const SOLVER_BATCH_SIZE = 5;
+const SOLVER_BATCH_DELAY = 5000;
+
+const SOLVER_MAX_CHARS = 5500;
+
+// ============================================
+// DISPLAY SOLVED QUESTIONS SAFELY
+// ============================================
+
+function showSolvedQuestionPaper() {
+  const result = document.getElementById("pdfAIResult");
+
+  if (!result) {
+    throw new Error("PDF result area was not found.");
+  }
+
+  result.hidden = false;
+  result.classList.add("ai-answer");
+
+  // Clear previous results.
+  result.replaceChildren();
+
+  const heading = document.createElement("h2");
+  heading.textContent = "Solved Question Paper";
+  result.appendChild(heading);
+
+  for (const item of solvedQuestionAnswers) {
+    const section = document.createElement("section");
+    section.className = "solved-question";
+
+    const title = document.createElement("h3");
+    title.textContent = "Question " + item.number;
+
+    const answer = document.createElement("div");
+    answer.className = "solved-answer";
+
+    // Plain text prevents unsafe HTML injection.
+    answer.innerHTML = formatAIAnswer(item.answer);
+
+    renderMathInAnswer(answer);
+
+    section.appendChild(title);
+    section.appendChild(answer);
+
+    result.appendChild(section);
+    // Enable download when at least one valid answer exists.
+const downloadButton = $("downloadSolvedPdf");
+
+if (downloadButton && !questionPaperSolving) {
+  downloadButton.disabled =
+    !solvedQuestionAnswers.some(
+      item =>
+        typeof item.answer === "string" &&
+        item.answer.trim() &&
+        !item.answer.startsWith("Unable to solve:") &&
+        !item.answer.startsWith("Question exceeds")
+    );
+}
+  }
+}
+
+// ============================================
+// SOLVE FIRST THREE QUESTIONS
+// ============================================
+
+// ============================================
+// SOLVE QUESTION PAPER IN BATCHES
+// ============================================
+
+async function solveQuestionPaperTest() {
+  const status = $("pdfAIStatus");
+  const solveButton = $("solveQuestionPaper");
+  const downloadButton = $("downloadSolvedPdf");
+
+  if (questionPaperSolving || documentAIBusy) return;
+
+  if (pdfProcessing) {
+    status.textContent = "Please wait for PDF extraction.";
+    return;
+  }
+
+  let questions;
+
+  try {
+    questions = extractQuestionSections();
+  } catch (error) {
+    status.textContent = error.message;
+    return;
+  }
+
+  const selectedQuestions = questions
+    .filter(q =>
+      q.number >= 1 &&
+      q.number <= SOLVER_TEST_LIMIT
+    )
+    .sort((a, b) => a.number - b.number);
+
+  if (!selectedQuestions.length) {
+    status.textContent = "No questions were detected.";
+    return;
+  }
+
+  const confirmed = confirm(
+    "Solve " + selectedQuestions.length +
+    " questions using Gemini?\n\n" +
+    "This may take several minutes and use your API quota."
+  );
+
+  if (!confirmed) return;
+
+  questionPaperSolving = true;
+  solveButton.disabled = true;
+  downloadButton.disabled =
+  !solvedQuestionAnswers.some(
+    item =>
+      typeof item.answer === "string" &&
+      item.answer.trim() &&
+      !item.answer.startsWith("Unable to solve:") &&
+      !item.answer.startsWith("Question exceeds")
+  );
+
+  solvedQuestionAnswers = [];
+
+  $("pdfAIResult").hidden = true;
+
+  let completed = 0;
+  let stoppedEarly = false;
+
+  const sleep = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+  try {
+    for (
+      let start = 0;
+      start < selectedQuestions.length;
+      start += SOLVER_BATCH_SIZE
+    ) {
+      const batch = selectedQuestions.slice(
+        start,
+        start + SOLVER_BATCH_SIZE
+      );
+
+      const batchNumber =
+        Math.floor(start / SOLVER_BATCH_SIZE) + 1;
+
+      for (const question of batch) {
+        status.textContent =
+          "Solving Question " + question.number +
+          " (" + completed + "/" +
+          selectedQuestions.length + " processed)...";
+
+        if (question.text.length > SOLVER_MAX_CHARS) {
+          solvedQuestionAnswers.push({
+            number: question.number,
+            answer:
+              "Question exceeds the current AI request limit."
+          });
+
+          completed++;
+          showSolvedQuestionPaper();
+          continue;
+        }
+
+        try {
+          const answer =
+            await requestDocumentAIForQuestion(question);
+
+          solvedQuestionAnswers.push({
+            number: question.number,
+            answer
+          });
+
+        } catch (error) {
+          console.error(
+            "Question " + question.number + " failed:",
+            error
+          );
+
+          solvedQuestionAnswers.push({
+            number: question.number,
+            answer: "Unable to solve: " + error.message
+          });
+
+          if (
+            /429|quota|rate limit|too many requests/i.test(
+              error.message
+            )
+          ) {
+            stoppedEarly = true;
+          }
+        }
+
+        completed++;
+        showSolvedQuestionPaper();
+
+        if (stoppedEarly) break;
+      }
+
+      if (stoppedEarly) break;
+
+      const moreQuestions =
+        start + SOLVER_BATCH_SIZE <
+        selectedQuestions.length;
+
+      if (moreQuestions) {
+        status.textContent =
+          "Batch " + batchNumber +
+          " complete. Waiting 5 seconds...";
+
+        await sleep(SOLVER_BATCH_DELAY);
+      }
+    }
+
+    status.textContent = stoppedEarly
+      ? "Stopped due to an API request limit. " +
+        completed + " questions processed."
+      : "Processing finished. " +
+        completed + " questions processed.";
+
+} finally {
+  questionPaperSolving = false;
+  solveButton.disabled = false;
+
+  const hasAnswers = solvedQuestionAnswers.some(
+    item =>
+      typeof item.answer === "string" &&
+      item.answer.trim() &&
+      !item.answer.startsWith("Unable to solve:") &&
+      !item.answer.startsWith("Question exceeds")
+  );
+
+  downloadButton.disabled = !hasAnswers;
+}
+
+// ============================================
+// SEND INDIVIDUAL QUESTION TO GEMINI
+// ============================================
+
+async function requestDocumentAIForQuestion(question) {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(
+    () => controller.abort(),
+    30000
+  );
+
+  try {
+    const response = await fetch(DOCUMENT_API_URL, {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        action: "ask",
+        text: question.text.slice(0, SOLVER_MAX_CHARS),
+        question:
+          "Solve Question " + question.number +
+          ". Provide the correct answer and explanation.",
+        language:
+          typeof profile !== "undefined"
+            ? profile.language || "English"
+            : "English"
+      }),
+
+      signal: controller.signal
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Document AI request failed."
+      );
+    }
+
+    if (!data.answer || typeof data.answer !== "string") {
+      throw new Error("Gemini returned an empty answer.");
+    }
+
+    return data.answer;
+
+  
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("AI request timed out.");
+    }
+
+    throw error;
+
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+
+// ============================================
+// CONNECT SOLVE QUESTION PAPER BUTTON
+// ============================================
+
+$("solveQuestionPaper").addEventListener("click", () => {
+  solveQuestionPaperTest();
+});
+
+
+// ============================================
+// STUDYMATE AI - DOWNLOAD SOLVED ANSWERS
+// ============================================
+
+function downloadSolvedAnswers() {
+  const successfulAnswers = solvedQuestionAnswers.filter(
+    item =>
+      typeof item.answer === "string" &&
+      item.answer.trim() &&
+      !item.answer.startsWith("Unable to solve:") &&
+      !item.answer.startsWith("Question exceeds")
+  );
+
+  if (!successfulAnswers.length) {
+    alert("No successfully solved questions to download.");
+    return;
+  }
+
+  const title = "StudyMate AI - Solved Question Paper";
+
+  const content = successfulAnswers
+    .map(item =>
+      "QUESTION " + item.number + "\n\n" +
+      item.answer
+    )
+    .join("\n\n" + "=".repeat(50) + "\n\n");
+
+  const printableWindow = window.open("", "_blank");
+
+  if (!printableWindow) {
+    alert(
+      "Please allow pop-ups to download your answers."
+    );
+    return;
+  }
+
+  const safeTitle = escapeHTML(title);
+
+  const safeContent = escapeHTML(content);
+
+  printableWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <title>${safeTitle}</title>
+
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          max-width: 850px;
+          margin: 40px auto;
+          padding: 20px;
+          color: #222;
+          line-height: 1.7;
+        }
+
+        h1 {
+          color: #2563eb;
+          border-bottom: 2px solid #2563eb;
+          padding-bottom: 12px;
+        }
+
+        pre {
+          font-family: Arial, sans-serif;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          font-size: 14px;
+        }
+
+        @media print {
+          body {
+            margin: 0;
+            padding: 12mm;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+      <h1>${safeTitle}</h1>
+      <p>Generated with StudyMate AI</p>
+      <pre>${safeContent}</pre>
+    </body>
+    </html>
+  `);
+
+  printableWindow.document.close();
+  printableWindow.focus();
+
+  printableWindow.print();
+}
+
+
+// ============================================
+// CONNECT DOWNLOAD BUTTON
+// ============================================
+
+$("downloadSolvedPdf").addEventListener(
+  "click",
+  downloadSolvedAnswers
+);
+}
