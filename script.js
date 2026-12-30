@@ -1522,7 +1522,7 @@ function previewQuestionCandidates() {
 let solvedQuestionAnswers = [];
 let questionPaperSolving = false;
 
-const SOLVER_TEST_LIMIT = 3;
+const SOLVER_TEST_LIMIT = 200;
 const SOLVER_BATCH_SIZE = 5;
 const SOLVER_BATCH_DELAY = 5000;
 
@@ -1756,6 +1756,7 @@ async function solveQuestionPaperTest() {
 
   downloadButton.disabled = !hasAnswers;
 }
+}
 
 // ============================================
 // SEND INDIVIDUAL QUESTION TO GEMINI
@@ -1828,61 +1829,57 @@ $("solveQuestionPaper").addEventListener("click", () => {
   solveQuestionPaperTest();
 });
 
-
 // ============================================
-// STUDYMATE AI - DOWNLOAD SOLVED ANSWERS
+// DOWNLOAD FORMATTED SOLVED ANSWERS AS PDF
 // ============================================
 
 function downloadSolvedAnswers() {
-  const successfulAnswers = solvedQuestionAnswers.filter(
-    item =>
-      typeof item.answer === "string" &&
-      item.answer.trim() &&
-      !item.answer.startsWith("Unable to solve:") &&
-      !item.answer.startsWith("Question exceeds")
+  const result = $("pdfAIResult");
+
+  const solvedSections = result.querySelectorAll(
+    ".solved-question"
   );
 
-  if (!successfulAnswers.length) {
-    alert("No successfully solved questions to download.");
+  if (!solvedSections.length) {
+    alert("Please solve the question paper first.");
+    return;
+  }
+
+  const printableWindow = window.open("", "_blank");
+
+  if (!printableWindow) {
+    alert("Please allow pop-ups to save the PDF.");
     return;
   }
 
   const title = "StudyMate AI - Solved Question Paper";
 
-  const content = successfulAnswers
-    .map(item =>
-      "QUESTION " + item.number + "\n\n" +
-      item.answer
-    )
-    .join("\n\n" + "=".repeat(50) + "\n\n");
+  // Copy formatted HTML, including rendered KaTeX.
+  const formattedAnswers = Array.from(solvedSections)
+    .map(section => section.outerHTML)
+    .join("");
 
-  const printableWindow = window.open("", "_blank");
-
-  if (!printableWindow) {
-    alert(
-      "Please allow pop-ups to download your answers."
-    );
-    return;
-  }
-
-  const safeTitle = escapeHTML(title);
-
-  const safeContent = escapeHTML(content);
+  printableWindow.document.open();
 
   printableWindow.document.write(`
     <!DOCTYPE html>
     <html lang="en">
     <head>
       <meta charset="UTF-8">
-      <title>${safeTitle}</title>
+      <title>${title}</title>
+
+      <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      >
 
       <style>
         body {
           font-family: Arial, sans-serif;
-          max-width: 850px;
-          margin: 40px auto;
-          padding: 20px;
           color: #222;
+          max-width: 850px;
+          margin: 35px auto;
+          padding: 20px;
           line-height: 1.7;
         }
 
@@ -1892,34 +1889,68 @@ function downloadSolvedAnswers() {
           padding-bottom: 12px;
         }
 
-        pre {
-          font-family: Arial, sans-serif;
-          white-space: pre-wrap;
-          overflow-wrap: anywhere;
-          font-size: 14px;
+        h2, h3 {
+          color: #0891b2;
+          margin-top: 22px;
+        }
+
+        .solved-question {
+          margin-bottom: 30px;
+          padding-bottom: 20px;
+          border-bottom: 1px solid #ddd;
+          break-inside: avoid-page;
+        }
+
+        .katex-display {
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding: 12px 0;
+        }
+
+        @page {
+          size: A4;
+          margin: 15mm;
         }
 
         @media print {
           body {
             margin: 0;
-            padding: 12mm;
+            padding: 0;
+          }
+
+          .solved-question {
+            break-inside: auto;
+          }
+
+          h2, h3 {
+            break-after: avoid;
           }
         }
       </style>
     </head>
 
     <body>
-      <h1>${safeTitle}</h1>
+      <h1>${title}</h1>
       <p>Generated with StudyMate AI</p>
-      <pre>${safeContent}</pre>
+
+      ${formattedAnswers}
     </body>
     </html>
   `);
 
   printableWindow.document.close();
-  printableWindow.focus();
 
-  printableWindow.print();
+  // Wait for the document and fonts to load.
+  printableWindow.onload = async () => {
+    try {
+      await printableWindow.document.fonts.ready;
+    } catch {
+      // Continue if font readiness is unavailable.
+    }
+
+    printableWindow.focus();
+    printableWindow.print();
+  };
 }
 
 
@@ -1931,4 +1962,4 @@ $("downloadSolvedPdf").addEventListener(
   "click",
   downloadSolvedAnswers
 );
-}
+
