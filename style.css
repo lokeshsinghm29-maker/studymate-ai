@@ -1029,3 +1029,284 @@ textarea {
     flex-direction: column;
   }
 }
+/* ==========================================
+   STUDYMATE AI - MOBILE RESPONSIVE UPGRADE
+   ========================================== */
+
+@media (max-width: 768px) {
+
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    font-size: 14px;
+  }
+
+  /* Navigation */
+
+  .topbar {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .logo {
+    font-size: 19px;
+  }
+
+  .topbar nav {
+    width: 100%;
+  }
+
+  /* Homepage */
+
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 42px 18px;
+  }
+
+  .hero h1 {
+    font-size: clamp(28px, 8vw, 38px);
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+  }
+
+  .hero-content > p {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .hero-art {
+    padding: 28px 18px;
+    border-radius: 18px;
+  }
+
+  .hero-art h2 {
+    font-size: 22px;
+  }
+
+  /* Sections */
+
+  .section,
+  .workspace-section {
+    padding: 42px 14px;
+  }
+
+  .section-heading h2 {
+    font-size: 25px;
+  }
+
+  /* Cards */
+
+  .card-grid,
+  .steps,
+  .form-grid,
+  .control-row,
+  .info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .feature-card,
+  .form-card,
+  .module-form,
+  .result-panel {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  /* Workspace */
+
+  .workspace {
+    width: 100%;
+    min-width: 0;
+    display: block;
+  }
+
+  .workspace-content {
+    padding: 14px;
+    min-width: 0;
+  }
+
+  .sidebar {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 12px;
+  }
+
+  .side-link {
+    flex: 0 0 auto;
+    min-width: max-content;
+    font-size: 12px;
+    padding: 10px 12px;
+  }
+
+  /* Dashboard */
+
+  .dashboard-banner {
+    padding: 20px;
+  }
+
+  .dashboard-banner h2 {
+    font-size: 23px;
+  }
+
+  .quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .quick-grid button {
+    padding: 14px;
+    min-width: 0;
+  }
+
+  /* Forms */
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  /* Buttons */
+
+  .btn {
+    padding: 11px 14px;
+    font-size: 13px;
+    max-width: 100%;
+  }
+
+  .pdf-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .pdf-actions .btn {
+    width: 100%;
+  }
+
+  /* AI Chat */
+
+  .chat-messages {
+    height: 340px;
+    padding: 12px;
+  }
+
+  .chat-message {
+    max-width: 100%;
+    padding: 12px;
+  }
+
+  /* AI Answers */
+
+  .ai-answer {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .ai-answer h1 {
+    font-size: 20px;
+  }
+
+  .ai-answer h2 {
+    font-size: 17px;
+  }
+
+  .ai-answer h3 {
+    font-size: 15px;
+  }
+
+  .ai-answer pre {
+    overflow-x: auto;
+    font-size: 12px;
+  }
+
+  /* Mathematical Formulas */
+
+  .katex-display {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 0;
+  }
+
+  /* Question Review */
+
+  .question-review-area {
+    width: 100%;
+    min-width: 0;
+    padding: 14px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    margin: 18px 0;
+  }
+
+  .question-review-row {
+    min-width: 0;
+    padding: 14px;
+    margin-bottom: 14px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+  }
+
+  .question-review-row textarea {
+    min-height: 150px;
+    font-size: 14px;
+  }
+
+  .question-review-area .btn {
+    margin: 6px 4px 6px 0;
+  }
+
+  /* PDF Results */
+
+  .pdf-ai-section,
+  .pdf-question-area,
+  .solved-question,
+  .solved-answer {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Footer */
+
+  .footer {
+    flex-direction: column;
+    padding: 25px 18px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+
+  .quick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero h1 {
+    font-size: 28px;
+  }
+
+  .workspace-content {
+    padding: 10px;
+  }
+
+  .section,
+  .workspace-section {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}

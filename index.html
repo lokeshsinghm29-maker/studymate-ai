@@ -23,6 +23,13 @@
   defer
   src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js">
 </script>
+<!-- Tesseract.js: OCR for scanned PDF documents -->
+<script
+  defer
+  src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js">
+</script>
+
+
 </head>
 <body>
 
@@ -428,7 +435,16 @@
         </button>
 
     <!-- SOLVE ENTIRE QUESTION PAPER -->
+  <!-- REVIEW DETECTED QUESTIONS -->
 <button
+  type="button"
+  id="reviewQuestions"
+  class="btn btn-outline">
+  🔍 Review Questions
+</button>
+
+
+    <button
   type="button"
   id="solveQuestionPaper"
   class="btn btn-primary">
@@ -444,6 +460,36 @@
   📥 Download Answers PDF
 </button>
 </div>
+ <!-- QUESTION REVIEW AREA -->
+<section
+  id="questionReviewArea"
+  class="question-review-area"
+  hidden>
+
+  <h3>Review Detected Questions</h3>
+
+  <p>
+    Check question numbers and correct OCR mistakes
+    before solving.
+  </p>
+
+  <div id="questionReviewList"></div>
+
+  <button
+    type="button"
+    id="addMissingQuestion"
+    class="btn btn-outline">
+    ➕ Add Missing Question
+  </button>
+
+  <button
+    type="button"
+    id="confirmReviewedQuestions"
+    class="btn btn-primary">
+    ✅ Confirm Questions
+  </button>
+
+</section>
 
     <div class="pdf-question-area">
 

@@ -1002,6 +1002,10 @@ if (typeof pdfjsLib !== "undefined") {
 // EXTRACT TEXT FROM PDF
 // ============================================
 
+// ============================================
+// STUDYMATE AI - PDF EXTRACTION WITH OCR
+// ============================================
+
 async function extractPdfText(file) {
   if (typeof pdfjsLib === "undefined") {
     throw new Error("PDF.js library failed to load.");
@@ -1015,58 +1019,117 @@ async function extractPdfText(file) {
 
   const pages = [];
 
-  // Keep the existing 20-page processing limit.
+  // Process up to 20 pages.
   const maxPages = Math.min(pdf.numPages, 20);
 
-  for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
+  let ocrWorker = null;
 
-    const lines = [];
-    let currentLine = [];
-    let previousY = null;
+  try {
+    for (
+      let pageNumber = 1;
+      pageNumber <= maxPages;
+      pageNumber++
+    ) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
 
-    for (const item of content.items) {
-      if (typeof item.str !== "string") continue;
+      const lines = [];
+      let currentLine = [];
+      let previousY = null;
 
-      const value = item.str.trim();
-      if (!value) continue;
+      // Extract normal PDF text.
+      for (const item of content.items) {
+        if (typeof item.str !== "string") continue;
 
-      const y = item.transform?.[5];
+        const value = item.str.trim();
+        if (!value) continue;
 
-      // Start a new line when the vertical position changes.
-      if (
-        previousY !== null &&
-        Number.isFinite(y) &&
-        Math.abs(y - previousY) > 3
-      ) {
+        const y = item.transform?.[5];
+
+        if (
+          previousY !== null &&
+          Number.isFinite(y) &&
+          Math.abs(y - previousY) > 3
+        ) {
+          lines.push(currentLine.join(" "));
+          currentLine = [];
+        }
+
+        currentLine.push(value);
+
+        if (Number.isFinite(y)) {
+          previousY = y;
+        }
+
+        if (item.hasEOL) {
+          lines.push(currentLine.join(" "));
+          currentLine = [];
+          previousY = null;
+        }
+      }
+
+      if (currentLine.length) {
         lines.push(currentLine.join(" "));
-        currentLine = [];
       }
 
-      currentLine.push(value);
+      let text = lines.join("\n").trim();
 
-      if (Number.isFinite(y)) {
-        previousY = y;
+      // Ignore scanner watermark when checking for readable text.
+      const meaningfulText = text
+        .replace(/Scanned by CamScanner/gi, "")
+        .trim();
+
+      // Run OCR if there is little readable text.
+      if (meaningfulText.length < 80) {
+        if (typeof Tesseract === "undefined") {
+          throw new Error(
+            "Tesseract.js is not loaded. Check index.html."
+          );
+        }
+
+        if (!ocrWorker) {
+          ocrWorker = await Tesseract.createWorker("eng");
+        }
+
+        $("pdfAIStatus").textContent =
+          `Running OCR on page ${pageNumber} of ${maxPages}...`;
+
+        // Render scanned page at higher resolution.
+        const viewport = page.getViewport({
+          scale: 2
+        });
+
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+
+        await page.render({
+          canvasContext: context,
+          viewport
+        }).promise;
+
+        // Recognize printed text in the scanned image.
+        const result = await ocrWorker.recognize(canvas);
+
+        text = result.data.text.trim();
+
+        // Release canvas memory.
+        canvas.width = 0;
+        canvas.height = 0;
       }
 
-      if (item.hasEOL) {
-        lines.push(currentLine.join(" "));
-        currentLine = [];
-        previousY = null;
-      }
+      pages.push(`Page ${pageNumber}\n${text}`);
     }
 
-    if (currentLine.length) {
-      lines.push(currentLine.join(" "));
+    return pages.join("\n\n");
+
+  } finally {
+    if (ocrWorker) {
+      await ocrWorker.terminate();
     }
-
-    const text = lines.join("\n");
-
-    pages.push(`Page ${pageNumber}\n${text}`);
   }
-
-  return pages.join("\n\n");
 }
 
 // ============================================
@@ -1393,6 +1456,19 @@ $("askPdf").addEventListener("click", () => {
 // STUDYMATE AI - QUESTION PAPER DETECTION
 // ============================================
 
+// ============================================
+// DETECT QUESTIONS IN NORMAL AND SCANNED PDFS
+// ============================================
+
+// ============================================
+// STUDYMATE AI - FLEXIBLE QUESTION DETECTOR
+// ============================================
+
+// ============================================
+// STUDYMATE AI - QUESTION DETECTION
+// Normal PDFs + Scanned PDFs
+// ============================================
+
 function detectQuestionCandidates() {
   if (
     typeof extractedPdfText !== "string" ||
@@ -1402,65 +1478,93 @@ function detectQuestionCandidates() {
   }
 
   const text = extractedPdfText;
+  const matches = [];
 
-  // Look for numbered questions at the beginning
-  // of extracted lines.
-  const pattern =
-    /(?:^|\n)\s*(?:Q(?:uestion)?\s*\.?\s*)?(\d{1,3})(?=\s+[A-Za-z])/gim;
+  // Recognize numbered questions at the beginning of lines.
+  // Supports: 1 Question, 1. Question, Q1, Question 1
+  const linePattern =
+    /(?:^|\n)[ \t]*(?:Q(?:uestion)?[ \t]*\.?[ \t]*)?(\d{1,3})[ \t]*[.):]?[ \t]+(?=[A-Za-z(])/gim;
 
+  // Recognize embedded headings in scanned OCR text.
+  // Example: "(True/False) 3. Attempt any two parts"
+  const headingPattern =
+    /\b(\d{1,3})[ \t]*[.):]?[ \t]+(?=(?:Attempt|Answer|Solve|Explain|Describe|Discuss|Fill\s+in|Write\s+short|Find|Calculate)\b)/gi;
+
+  function addMatches(pattern, source) {
+    let match;
+
+    while ((match = pattern.exec(text)) !== null) {
+      const number = Number(match[1]);
+
+      if (number < 1 || number > 200) continue;
+
+      const numberOffset = match[0].indexOf(match[1]);
+      const start = match.index + numberOffset;
+
+      const preview = text
+        .slice(start, start + 200)
+        .trim()
+        .replace(/\s+/g, " ");
+
+      if (
+        /^\d+\s+Page\s+\d+/i.test(preview) ||
+        /Scanned by CamScanner/i.test(preview.slice(0, 50))
+      ) {
+        continue;
+      }
+
+      matches.push({
+        number,
+        start,
+        preview,
+        source
+      });
+    }
+  }
+
+  addMatches(linePattern, "line");
+  addMatches(headingPattern, "heading");
+
+  // Remove duplicate positions.
+  const unique = new Map();
+
+  for (const item of matches) {
+    const key = item.number + ":" + item.start;
+
+    if (!unique.has(key)) {
+      unique.set(key, item);
+    }
+  }
+
+  const ordered = [...unique.values()]
+    .sort((a, b) => a.start - b.start);
+
+  // Keep the first plausible occurrence of each number.
+  const seen = new Set();
   const candidates = [];
-  const seenQuestions = new Set();
 
-  let match;
+  for (const item of ordered) {
+    if (seen.has(item.number)) continue;
 
-  while ((match = pattern.exec(text)) !== null) {
-    const number = Number(match[1]);
-
-// Ignore invalid numbers.
-if (number < 1 || number > 200) {
-  continue;
-}
-
-// Ignore repeated question numbers.
-if (seenQuestions.has(number)) {
-  continue;
-}
-
-// Ignore page-related text.
-const nearbyText = text
-  .slice(match.index, match.index + 100)
-  .trim()
-  .toLowerCase();
-
-if (/^\d+\s+page\s+\d+/.test(nearbyText)) {
-  continue;
-}
-
-// Mark this question number as detected.
-seenQuestions.add(number);
-    const start = match.index;
-
-    const preview = text
-      .slice(start, start + 180)
-      .trim()
-      .replace(/\s+/g, " ");
+    seen.add(item.number);
 
     candidates.push({
-      number,
-      start,
-      preview
+      number: item.number,
+      start: item.start,
+      preview: item.preview
     });
   }
 
   return candidates;
 }
+
+
 // ============================================
-// EXTRACT COMPLETE QUESTION SECTIONS
+// EXTRACT QUESTION SECTIONS
 // ============================================
 
 function extractQuestionSections() {
   const candidates = detectQuestionCandidates();
-
   const sections = [];
 
   for (let i = 0; i < candidates.length; i++) {
@@ -1473,19 +1577,20 @@ function extractQuestionSections() {
       ? next.start
       : extractedPdfText.length;
 
-    const text = extractedPdfText
+    const questionText = extractedPdfText
       .slice(start, end)
       .trim();
 
+    if (!questionText) continue;
+
     sections.push({
       number: current.number,
-      text
+      text: questionText
     });
   }
 
   return sections;
 }
-
 
 // ============================================
 // PREVIEW QUESTION CANDIDATES
@@ -1604,14 +1709,13 @@ async function solveQuestionPaperTest() {
     return;
   }
 
-  let questions;
+  if (!questionsConfirmed || !reviewedQuestions.length) {
+  status.textContent =
+    "Please review and confirm questions before solving.";
+  return;
+}
 
-  try {
-    questions = extractQuestionSections();
-  } catch (error) {
-    status.textContent = error.message;
-    return;
-  }
+const questions = reviewedQuestions;
 
   const selectedQuestions = questions
     .filter(q =>
@@ -1635,14 +1739,8 @@ async function solveQuestionPaperTest() {
 
   questionPaperSolving = true;
   solveButton.disabled = true;
-  downloadButton.disabled =
-  !solvedQuestionAnswers.some(
-    item =>
-      typeof item.answer === "string" &&
-      item.answer.trim() &&
-      !item.answer.startsWith("Unable to solve:") &&
-      !item.answer.startsWith("Question exceeds")
-  );
+  downloadButton.disabled = true;
+  
 
   solvedQuestionAnswers = [];
 
@@ -1962,4 +2060,179 @@ $("downloadSolvedPdf").addEventListener(
   "click",
   downloadSolvedAnswers
 );
+
+
+
+// ============================================
+// STUDYMATE AI - QUESTION REVIEW SYSTEM
+// ============================================
+
+let reviewedQuestions = [];
+let questionsConfirmed = false;
+
+function createReviewRow(question) {
+  const row = document.createElement("div");
+  row.className = "question-review-row";
+
+  const numberLabel = document.createElement("label");
+  numberLabel.textContent = "Question Number";
+
+  const numberInput = document.createElement("input");
+  numberInput.type = "number";
+  numberInput.min = "1";
+  numberInput.max = "999";
+  numberInput.value = question.number;
+  numberInput.className = "review-question-number";
+
+  const textLabel = document.createElement("label");
+  textLabel.textContent = "Question Text";
+
+  const textInput = document.createElement("textarea");
+  textInput.rows = 5;
+  textInput.value = question.text;
+  textInput.className = "review-question-text";
+
+  const removeButton = document.createElement("button");
+  removeButton.type = "button";
+  removeButton.className = "btn btn-outline";
+  removeButton.textContent = "Remove";
+
+  removeButton.addEventListener("click", () => {
+    row.remove();
+    questionsConfirmed = false;
+  });
+
+  row.append(
+    numberLabel,
+    numberInput,
+    textLabel,
+    textInput,
+    removeButton
+  );
+
+  return row;
+}
+
+
+// ============================================
+// OPEN QUESTION REVIEW
+// ============================================
+
+$("reviewQuestions").addEventListener("click", () => {
+  if (pdfProcessing || questionPaperSolving) {
+    $("pdfAIStatus").textContent =
+      "Please wait for processing to finish.";
+    return;
+  }
+
+  let questions;
+
+  try {
+    questions = extractQuestionSections();
+  } catch (error) {
+    $("pdfAIStatus").textContent = error.message;
+    return;
+  }
+
+  const list = $("questionReviewList");
+  list.replaceChildren();
+
+  questions.forEach(question => {
+    list.appendChild(createReviewRow(question));
+  });
+
+  reviewedQuestions = [];
+  questionsConfirmed = false;
+
+  $("questionReviewArea").hidden = false;
+
+  $("pdfAIStatus").textContent =
+    questions.length +
+    " possible questions detected. Review them before solving.";
+});
+
+
+// ============================================
+// ADD MISSING QUESTION
+// ============================================
+
+$("addMissingQuestion").addEventListener("click", () => {
+  $("questionReviewList").appendChild(
+    createReviewRow({
+      number: "",
+      text: ""
+    })
+  );
+
+  questionsConfirmed = false;
+});
+
+
+// ============================================
+// CONFIRM REVIEWED QUESTIONS
+// ============================================
+
+$("confirmReviewedQuestions").addEventListener("click", () => {
+  const rows = document.querySelectorAll(
+    "#questionReviewList .question-review-row"
+  );
+
+  const confirmed = [];
+  const seen = new Set();
+
+  for (const row of rows) {
+    const number = Number(
+      row.querySelector(".review-question-number").value
+    );
+
+    const text = row.querySelector(
+      ".review-question-text"
+    ).value.trim();
+
+    if (
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > 999
+    ) {
+      alert("Please enter valid question numbers.");
+      return;
+    }
+
+    if (!text) {
+      alert("Question " + number + " has no text.");
+      return;
+    }
+
+    if (seen.has(number)) {
+      alert("Duplicate question number: " + number);
+      return;
+    }
+
+    seen.add(number);
+
+    confirmed.push({
+      number,
+      text
+    });
+  }
+
+  if (!confirmed.length) {
+    alert("Please add at least one question.");
+    return;
+  }
+
+  reviewedQuestions = confirmed.sort(
+    (a, b) => a.number - b.number
+  );
+
+  questionsConfirmed = true;
+
+  $("pdfAIStatus").textContent =
+    reviewedQuestions.length +
+    " questions confirmed and ready to solve.";
+
+  alert("Questions confirmed successfully!");
+});
+
+
 
